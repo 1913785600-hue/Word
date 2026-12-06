@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Shrink — shrink a word one letter at a time</title>
+<style>
+  :root {
+    --bg: #14101d;
+    --panel: #1e1830;
+    --panel2: #261f3d;
+    --ink: #f4efff;
+    --muted: #b9b0d6;
+    --accent: #ffb02e;
+    --accent2: #7ee0a3;
+    --bad: #ff6b6b;
+    --tile: #2d2450;
+    --tile-edge: #4a3d7d;
+    --good: #2f9e5f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { min-height: 100vh; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 860px; padding: 24px 20px 48px; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 1px; line-height: 1.05; }
+  h1 .shrink { color: var(--accent); }
+  .tagline { margin: 8px 0 0; font-size: 18px; color: var(--muted); }
+  .tagline b { color: var(--ink); }
+  .card { background: var(--panel); border: 1px solid #352b57; border-radius: 16px;
+    padding: 20px 22px; margin-top: 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 20px; color: var(--accent); }
+  .card h3 { margin: 18px 0 8px; font-size: 16px; color: var(--accent2); }
+  ol.rules, ul.rules { margin: 0; padding-left: 22px; line-height: 1.65; font-size: 16px; }
+  ol.rules li, ul.rules li { margin: 4px 0; }
+  .twist { border-left: 4px solid var(--accent); padding: 4px 0 4px 14px; margin: 12px 0;
+    font-size: 17px; line-height: 1.55; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pill { background: var(--panel2); border: 1px solid var(--tile-edge); border-radius: 999px;
+    padding: 6px 12px; font-size: 14px; color: var(--muted); }
+  .pill b { color: var(--ink); }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 12px;
+    padding: 12px 20px; font-weight: 700; }
+  .big { background: var(--accent); color: #231303; font-size: 18px; padding: 14px 28px;
+    margin-top: 18px; }
+  .big:hover { filter: brightness(1.08); }
+  .ghost { background: var(--panel2); color: var(--ink); border: 1px solid var(--tile-edge);
+    padding: 10px 16px; font-size: 15px; }
+  .ghost:hover { border-color: var(--accent); }
+  .ghost:disabled { opacity: .45; cursor: default; }
+  .hidden { display: none !important; }
+
+  /* ---- play screen ---- */
+  .hud { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  .stat { background: var(--panel); border: 1px solid #352b57; border-radius: 12px;
+    padding: 8px 14px; font-size: 15px; }
+  .stat b { font-size: 18px; }
+  .stat .lbl { color: var(--muted); font-size: 12px; display: block; letter-spacing: .06em;
+    text-transform: uppercase; }
+  .hearts { color: #ff7d9c; letter-spacing: 2px; font-size: 18px; }
+  #tiles { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 26px 0 8px; }
+  .tile { width: 64px; height: 72px; border-radius: 14px; background: var(--tile);
+    border: 2px solid var(--tile-edge); color: var(--ink); font-size: 38px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .08s ease, background .15s ease, border-color .15s ease; user-select: none; }
+  .tile:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .tile:active { transform: translateY(0); }
+  .tile.pop { animation: pop .35s ease; }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); background: var(--good); }
+    100% { transform: scale(1); } }
+  .tile.bad { animation: shake .4s ease; border-color: var(--bad); background: #4d1f2a; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); }
+    75% { transform: translateX(7px); } }
+  .hint-line { text-align: center; color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+  .goal-line { text-align: center; color: var(--accent); font-size: 16px; font-weight: 700; margin-top: 12px; }
+  .try-line { text-align: center; color: var(--muted); font-size: 15px; min-height: 24px; margin-top: 4px; }
+  .try-line b { color: var(--ink); }
+  .tile.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,176,46,.35); transform: translateY(-3px); }
+  .example { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; font-size: 15px; color: var(--muted); }
+  .mini-tile { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 32px; padding: 0 5px; border-radius: 8px; background: var(--tile); border: 1.5px solid var(--tile-edge); color: var(--ink); font-weight: 800; font-size: 16px; }
+  .mini-tile.cut { border-color: var(--bad); background: #4d1f2a; text-decoration: line-through; opacity: .75; }
+  .mini-tile.ok { border-color: var(--good); }
+  .stat.bump { animation: bump .3s ease; }
+  @keyframes bump { 40% { transform: scale(1.1); } }
+  @media (max-width: 520px) {
+    h1 { font-size: 34px; }
+    #app { padding: 16px 12px 40px; }
+    .tile { width: 46px; height: 56px; font-size: 28px; border-radius: 11px; }
+    #tiles { gap: 6px; }
+    .card { padding: 16px; }
+  }
+  #feedback { min-height: 54px; text-align: center; font-size: 19px; font-weight: 700;
+    margin: 14px 0 4px; line-height: 1.4; }
+  #feedback.good { color: var(--accent2); }
+  #feedback.bad { color: var(--bad); }
+  #feedback.info { color: var(--muted); }
+  #chain { text-align: center; font-size: 16px; color: var(--muted); min-height: 26px; }
+  #chain b { color: var(--ink); }
+  #chain .arrow { color: var(--accent); padding: 0 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  .round-dots { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--tile-edge); }
+  .dot.done { background: var(--accent2); }
+  .dot.now { background: var(--accent); box-shadow: 0 0 0 3px rgba(255,176,46,.25); }
+  .mini-rules { font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .mini-rules b { color: var(--ink); }
+  .overlay { position: fixed; inset: 0; background: rgba(10, 7, 18, .82); display: flex;
+    align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .overlay .box { background: var(--panel); border: 1px solid var(--tile-edge); border-radius: 18px;
+    max-width: 560px; width: 100%; padding: 28px; text-align: center; }
+  .overlay h2 { margin: 0 0 8px; font-size: 28px; color: var(--accent); }
+  .overlay p { font-size: 17px; line-height: 1.6; color: var(--muted); }
+  .overlay p b { color: var(--ink); }
+  .score-big { font-size: 52px; font-weight: 800; color: var(--accent); margin: 6px 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+  .foot { text-align: center; color: var(--muted); font-size: 13px; margin-top: 26px; }
+  kbd { background: var(--panel2); border: 1px solid var(--tile-edge); border-bottom-width: 2px;
+    border-radius: 6px; padding: 1px 7px; font: inherit; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <!-- ============ START SCREEN ============ -->
+  <section id="startScreen">
+    <h1>WORD <span class="shrink">SHRINK</span></h1>
+    <p class="tagline">Shrink a word one letter at a time — <b>every step must stay a real word.</b></p>
+
+    <div class="card">
+      <h2>The twist</h2>
+      <p class="twist">You never type a word and you never guess blind. You can only <b>cut letters out</b>.
+      Start with a long word, click one letter to remove it, and the letters left behind must still
+      spell a real word. Keep shrinking until only 3 letters are left. One wrong cut costs a life —
+      and sometimes there is more than one right cut, so pick your path.</p>
+      <div class="example" aria-label="Example: cut one letter">
+        <span>Try it in your head:</span>
+        <span class="mini-tile">P</span><span class="mini-tile">L</span><span class="mini-tile">A</span><span class="mini-tile">N</span><span class="mini-tile">E</span><span class="mini-tile cut">T</span>
+        <span>&minus; T =</span>
+        <span class="mini-tile ok">P</span><span class="mini-tile ok">L</span><span class="mini-tile ok">A</span><span class="mini-tile ok">N</span><span class="mini-tile ok">E</span>
+        <span><b style="color:var(--accent2)">&#10003; PLANE is a real word!</b></span>
+      </div>
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><b>Click a letter</b> to remove it from the word. The rest must form a real word from the game's dictionary.</li>
+        <li><b>Real word:</b> green flash, points, and the chain grows. <b>Not a word:</b> red shake, and you lose one of your 3 lives.</li>
+        <li><b>Reach a 3-letter word</b> to finish the round and earn a +25 bonus. 8 rounds, from 6–7 letters down to 3.</li>
+        <li><b>Dead end?</b> If no letter can be cut, the game tells you and the Undo is free — back up and try another path.</li>
+        <li><b>Hint</b> reveals one good cut (−5 points, 3 per game). <b>Undo</b> takes back your last cut (once per round).</li>
+      </ol>
+      <h3>Controls</h3>
+      <ul class="rules">
+        <li>Mouse: click a letter tile to cut it; click the buttons for Hint, Undo and How to play.</li>
+        <li>Keyboard: <kbd>1</kbd>–<kbd>7</kbd> pick a letter position, <kbd>Enter</kbd> cuts it, <kbd>H</kbd> hint, <kbd>U</kbd> undo, <kbd>Enter</kbd> starts.</li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill"><b>8</b> rounds</span>
+        <span class="pill"><b>3</b> lives</span>
+        <span class="pill"><b>41</b> words in the book</span>
+        <span class="pill">No timer — think it through</span>
+        <span class="pill">Works offline</span>
+        <span class="pill" id="bestPill" hidden>Best score: <b id="bestScoreVal">0</b></span>
+      </div>
+      <h3>The 8 rounds</h3>
+      <div class="pill-row" id="roundList"></div>
+      <button class="big" id="startBtn">▶&nbsp; Start shrinking</button>
+    </div>
+    <p class="foot">Word Shrink — an original word game. No account, no network, no ads. Just you and the letters.</p>
+  </section>
+
+  <!-- ============ PLAY SCREEN ============ -->
+  <section id="playScreen" class="hidden">
+    <h1 style="font-size:32px">WORD <span class="shrink">SHRINK</span></h1>
+    <div class="hud">
+      <div class="stat"><span class="lbl">Round</span><b id="roundLabel">1 / 8</b></div>
+      <div class="stat"><span class="lbl">Score</span><b id="scoreLabel">0</b></div>
+      <div class="stat"><span class="lbl">Combo</span><b id="comboLabel">×1</b></div>
+      <div class="stat"><span class="lbl">Lives</span><span class="hearts" id="livesLabel">♥♥♥</span></div>
+      <div class="stat"><span class="lbl">Hints left</span><b id="hintsLabel">3</b></div>
+    </div>
+    <div class="round-dots" id="roundDots"></div>
+    <div class="goal-line" id="goalLine"></div>
+    <div id="tiles" role="group" aria-label="Current word — click a letter to remove it"></div>
+    <p class="hint-line">Click a letter to cut it — or press <kbd>1</kbd>–<kbd>7</kbd> then <kbd>Enter</kbd>. The rest must be a real word.</p>
+    <div id="feedback" class="info">Cut one letter to begin. Good luck!</div>
+    <div id="chain"></div>
+    <div class="try-line" id="tryLine"></div>
+    <div class="controls">
+      <button class="ghost" id="hintBtn">💡 Hint (−5 pts)</button>
+      <button class="ghost" id="undoBtn">↩ Undo</button>
+      <button class="ghost" id="howBtn">? How to play</button>
+      <button class="ghost" id="quitBtn">Quit to title</button>
+    </div>
+    <div class="card">
+      <p class="mini-rules"><b>The twist:</b> only cutting is allowed — remove one letter, the rest must stay a real
+      word. <b>Goal:</b> shrink the word to 3 letters. <b>Wrong cut:</b> lose a life (3 lives per game).
+      <b>Dead end:</b> if nothing can be cut, Undo is free. <b>Hint:</b> shows one good cut.</p>
+    </div>
+  </section>
+
+  <!-- ============ HOW-TO OVERLAY ============ -->
+  <div id="howOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="How to play">
+    <div class="box">
+      <h2>How to play</h2>
+      <p style="text-align:left">1. <b>Click a letter</b> to cut it out.<br>
+      2. The letters left must spell a <b>real word</b> — green means it worked, red means it didn't.<br>
+      3. Shrink the word down to <b>3 letters</b> to finish the round.<br>
+      4. <b>3 wrong cuts</b> end the game. <b>Hint</b> shows one good cut. <b>Undo</b> takes back a cut.<br>
+      5. Stuck with no good cut? The game says so, and Undo is free.</p>
+      <button class="big" id="howCloseBtn">Got it — back to the game</button>
+    </div>
+  </div>
+
+  <!-- ============ ROUND / END OVERLAY ============ -->
+  <div id="endOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="box">
+      <h2 id="endTitle">Round complete!</h2>
+      <p id="endText"></p>
+      <div class="score-big" id="endScore"></div>
+      <p id="endSub"></p>
+      <button class="big" id="endBtn">Next round →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Word Shrink — an original word game.
+   Twist: the only move is REMOVING one letter; the remainder must stay a real word.
+   Dictionary: 41 hand-picked words. Every round start has a path down to 3 letters
+   (verified); LANE is the one deliberate dead end, handled with a free Undo. */
+var WORDS = [
+  "PLANET","PLANT","PLAN","PAN","PLANE","LANE",
+  "STONE","TONE","TON","ONE","TOE",
+  "CHARM","HARM","ARM","HAM","CHAR","CAR",
+  "FRIEND","FIEND","FIND","FIN",
+  "TABLET","TABLE","ABLE","ALE","TALE",
+  "ORANGE","RANGE","RAGE","AGE","RAG",
+  "BRIDGE","BRIDE","RIDGE","RIDE","RID",
+  "SPRINT","PRINT","PINT","PIN","PIT"
+];
+var DICT = {};
+WORDS.forEach(function (w) { DICT[w] = true; });
+
+var ROUNDS = ["PLANET","STONE","CHARM","FRIEND","TABLET","ORANGE","BRIDGE","SPRINT"];
+
+var state = {
+  screen: "start", round: 0, word: "", chain: [], score: 0, lives: 3,
+  combo: 0, hintsLeft: 3, undosLeft: 1, over: false, won: false,
+  bestChain: [], totalShrinks: 0, goodCuts: 0, wrongCuts: 0
+};
+
+var $ = function (id) { return document.getElementById(id); };
+var startScreen = $("startScreen"), playScreen = $("playScreen"),
+    howOverlay = $("howOverlay"), endOverlay = $("endOverlay"),
+    tilesEl = $("tiles"), feedbackEl = $("feedback"), chainEl = $("chain"),
+    statusEl = $("status");
+
+var BEST_KEY = "wordshrink.best";
+function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+var bestScore = loadBest();
+function setTryLine(msg) { var t = $("tryLine"); if (t) t.innerHTML = msg; }
+
+function validRemovals(word) {
+  var out = [];
+  for (var i = 0; i < word.length; i++) {
+    var cand = word.slice(0, i) + word.slice(i + 1);
+    if (DICT[cand]) out.push({ index: i, letter: word[i], word: cand });
+  }
+  return out;
+}
+function announce(msg) { statusEl.textContent = msg; }
+function setFeedback(msg, kind) {
+  feedbackEl.textContent = msg;
+  feedbackEl.className = kind || "info";
+  announce(msg);
+}
+function renderHud() {
+  $("roundLabel").textContent = Math.min(state.round + 1, ROUNDS.length) + " / " + ROUNDS.length;
+  $("scoreLabel").textContent = state.score;
+  $("comboLabel").textContent = state.combo === 0 ? "—" : "×" + state.combo;
+  $("livesLabel").textContent = "♥".repeat(Math.max(state.lives, 0)) + "♡".repeat(Math.max(3 - state.lives, 0));
+  $("hintsLabel").textContent = state.hintsLeft;
+  $("goalLine").textContent = "Round " + Math.min(state.round + 1, ROUNDS.length) + " of " + ROUNDS.length +
+    " · Shrink " + ROUNDS[Math.min(state.round, ROUNDS.length - 1)] + " down to 3 letters";
+  var dots = "";
+  for (var i = 0; i < ROUNDS.length; i++) {
+    dots += '<span class="dot' + (i < state.round ? " done" : i === state.round ? " now" : "") + '"></span>';
+  }
+  $("roundDots").innerHTML = dots;
+  $("hintBtn").disabled = state.hintsLeft <= 0 || state.over;
+  $("hintBtn").textContent = "💡 Hint (−5 pts · " + state.hintsLeft + " left)";
+  $("undoBtn").disabled = state.over || state.chain.length <= 1 || state.undosLeft <= 0;
+  $("undoBtn").textContent = "↩ Undo (" + state.undosLeft + " left)";
+}
+function renderTiles() {
+  tilesEl.innerHTML = "";
+  for (var i = 0; i < state.word.length; i++) {
+    (function (idx) {
+      var t = document.createElement("button");
+      t.className = "tile" + (window.__pendingCut === idx ? " selected" : "");
+      t.textContent = state.word[idx];
+      t.setAttribute("aria-label", "Remove letter " + state.word[idx] + " at position " + (idx + 1));
+      t.addEventListener("click", function () { tryCut(idx, t); });
+      tilesEl.appendChild(t);
+    })(i);
+  }
+  chainEl.innerHTML = state.chain.map(function (w, i) {
+    return (i ? '<span class="arrow">→</span> ' : "") + "<b>" + w + "</b>";
+  }).join(" ");
+}
+function renderAll() { renderHud(); renderTiles(); }
+
+function startRound() {
+  state.word = ROUNDS[state.round];
+  state.chain = [state.word];
+  state.undosLeft = 1;
+  setFeedback("Round " + (state.round + 1) + ": shrink " + state.word + " down to 3 letters.",
+    "info");
+  renderAll();
+}
+function startGame() {
+  state.screen = "play"; state.round = 0; state.score = 0; state.lives = 3;
+  state.combo = 0; state.hintsLeft = 3; state.over = false; state.won = false;
+  state.bestChain = []; state.totalShrinks = 0;
+  state.goodCuts = 0; state.wrongCuts = 0; window.__pendingCut = undefined;
+  startScreen.classList.add("hidden");
+  endOverlay.classList.add("hidden");
+  playScreen.classList.remove("hidden");
+  startRound();
+}
+function endRound() {
+  var bonus = 25;
+  state.score += bonus;
+  if (state.chain.length > state.bestChain.length) state.bestChain = state.chain.slice();
+  renderAll();
+  $("endTitle").textContent = "Round complete!";
+  $("endText").innerHTML = "<b>" + state.chain.join(" → ") + "</b><br>Round bonus: +" + bonus;
+  $("endScore").textContent = state.score;
+  $("endSub").textContent = state.round + 1 < ROUNDS.length
+    ? "Next up: " + ROUNDS[state.round + 1] + " (" + ROUNDS[state.round + 1].length + " letters)"
+    : "That was the last round!";
+  $("endBtn").textContent = state.round + 1 < ROUNDS.length ? "Next round →" : "See final score →";
+  endOverlay.classList.remove("hidden");
+}
+function gameOver(won) {
+  state.over = true; state.won = won;
+  if (state.chain.length > state.bestChain.length) state.bestChain = state.chain.slice();
+  renderAll();
+  $("endTitle").textContent = won ? "You shrank them all!" : "Out of lives!";
+  $("endText").innerHTML = won
+    ? "All 8 words shrunk to 3 letters. Brilliant cutting."
+    : "The word got the better of you this time — but the letters will wait.";
+  $("endScore").textContent = state.score;
+  var totalTries = state.goodCuts + state.wrongCuts;
+  var acc = totalTries ? Math.round(100 * state.goodCuts / totalTries) : 100;
+  var isBest = won && state.score > bestScore;
+  if (state.score > bestScore) { bestScore = state.score; saveBest(bestScore); }
+  var bp = $("bestPill"); if (bp && bestScore > 0) { bp.hidden = false; $("bestScoreVal").textContent = bestScore; }
+  $("endSub").innerHTML = "Rounds finished: <b>" + (won ? ROUNDS.length : state.round) + " / 8</b> · " +
+    "Best chain: <b>" + (state.bestChain.join(" → ") || "—") + "</b><br>Total shrinks: " +
+    state.totalShrinks + " · Good cuts: " + state.goodCuts + " · Wrong cuts: " + state.wrongCuts +
+    " · Accuracy: <b>" + acc + "%</b><br>Best score: <b>" + bestScore + "</b>" +
+    (isBest ? ' · <b style="color:var(--accent)">★ New best!</b>' : "");
+  $("endBtn").textContent = "↻ Play again";
+  endOverlay.classList.remove("hidden");
+}
+function tryCut(idx, tileEl) {
+  if (state.over) return;
+  window.__pendingCut = undefined;
+  var letter = state.word[idx];
+  var cand = state.word.slice(0, idx) + state.word.slice(idx + 1);
+  if (DICT[cand]) {
+    state.combo += 1;
+    state.goodCuts += 1;
+    var pts = 10 + 5 * (state.combo - 1);
+    state.score += pts;
+    state.totalShrinks += 1;
+    state.word = cand;
+    state.chain.push(cand);
+    if (tileEl) { tileEl.classList.add("pop"); }
+    setFeedback(cand + " ✓ — a real word! +" + pts + " (combo ×" + state.combo + ")", "good");
+    if (cand.length <= 3) {
+      setTryLine("🎉 <b>" + cand + "</b> — 3 letters! Round complete.");
+    } else {
+      var left = validRemovals(cand).length;
+      setTryLine("You cut “" + letter + "” → <b>" + cand + "</b> ✓ · " + left +
+        " good cut" + (left === 1 ? "" : "s") + " left from here.");
+    }
+    var scoreStat = $("scoreLabel").parentElement;
+    scoreStat.classList.add("bump");
+    setTimeout(function () { scoreStat.classList.remove("bump"); }, 320);
+    renderAll();
+    if (cand.length <= 3) {
+      setTimeout(endRound, 450);
+    } else if (validRemovals(cand).length === 0) {
+      setTimeout(function () {
+        setFeedback(cand + " is a dead end — no letter can be cut. Undo is free!", "bad");
+        setTryLine("⚠️ Dead end: nothing can be cut from <b>" + cand + "</b>. Press <b>Undo</b> — it's free now.");
+        state.undosLeft = Math.max(state.undosLeft, 1);
+        renderAll();
+      }, 450);
+    }
+  } else {
+    state.combo = 0;
+    state.wrongCuts += 1;
+    state.lives -= 1;
+    if (tileEl) {
+      tileEl.classList.add("bad");
+      setTimeout(function () { tileEl.classList.remove("bad"); }, 450);
+    }
+    if (state.lives <= 0) {
+      setFeedback(cand + " ✗ — not a word. That was your last life.", "bad");
+      setTryLine("“" + cand + "” isn't in the book — that's why it failed. No lives left.");
+      renderAll();
+      setTimeout(function () { gameOver(false); }, 650);
+    } else {
+      setFeedback(cand + " ✗ — not a word. " + state.lives + (state.lives === 1 ? " life" : " lives") + " left. Try another letter!", "bad");
+      var still = validRemovals(state.word).length;
+      setTryLine("“" + cand + "” isn't in the book. " + still +
+        " good cut" + (still === 1 ? "" : "s") + " still available from <b>" + state.word + "</b>.");
+      renderAll();
+    }
+  }
+}
+function useHint() {
+  if (state.over || state.hintsLeft <= 0) return;
+  var opts = validRemovals(state.word);
+  if (opts.length === 0) {
+    setFeedback("No good cut from " + state.word + " — Undo is free!", "bad");
+    setTryLine("⚠️ Dead end: nothing can be cut from <b>" + state.word + "</b>. Press <b>Undo</b> — it's free now.");
+    state.undosLeft = Math.max(state.undosLeft, 1);
+    renderAll();
+    return;
+  }
+  state.hintsLeft -= 1;
+  state.score = Math.max(0, state.score - 5);
+  var o = opts[Math.floor(Math.random() * opts.length)];
+  setFeedback("Hint: cut the “" + o.letter + "” at position " + (o.index + 1) + " → " + o.word + " (−5 pts)", "info");
+  renderAll();
+}
+function useUndo() {
+  if (state.over || state.chain.length <= 1) return;
+  if (state.undosLeft <= 0) {
+    setFeedback("No undos left this round — a wrong cut costs a life, a right one is free.", "info");
+    return;
+  }
+  window.__pendingCut = undefined;
+  state.undosLeft -= 1;
+  state.chain.pop();
+  state.word = state.chain[state.chain.length - 1];
+  state.combo = 0;
+  setFeedback("Undone — back to " + state.word + ".", "info");
+  setTryLine("Back to <b>" + state.word + "</b> · " + validRemovals(state.word).length + " good cut(s) from here.");
+  renderAll();
+}
+
+/* ---- wiring ---- */
+$("startBtn").addEventListener("click", startGame);
+$("hintBtn").addEventListener("click", useHint);
+$("undoBtn").addEventListener("click", useUndo);
+$("howBtn").addEventListener("click", function () { howOverlay.classList.remove("hidden"); });
+$("howCloseBtn").addEventListener("click", function () { howOverlay.classList.add("hidden"); });
+$("quitBtn").addEventListener("click", function () {
+  state.over = true;
+  playScreen.classList.add("hidden");
+  endOverlay.classList.add("hidden");
+  startScreen.classList.remove("hidden");
+  state.screen = "start";
+});
+$("endBtn").addEventListener("click", function () {
+  endOverlay.classList.add("hidden");
+  if (state.over) { startGame(); return; }
+  state.round += 1;
+  if (state.round >= ROUNDS.length) { gameOver(true); return; }
+  startRound();
+});
+document.addEventListener("keydown", function (e) {
+  if (state.screen === "start") {
+    if (e.key === "Enter") startGame();
+    return;
+  }
+  if (!endOverlay.classList.contains("hidden")) {
+    if (e.key === "Enter") $("endBtn").click();
+    return;
+  }
+  if (!howOverlay.classList.contains("hidden")) {
+    if (e.key === "Enter" || e.key === "Escape") howOverlay.classList.add("hidden");
+    return;
+  }
+  if (state.over) return;
+  if (e.key >= "1" && e.key <= "7") {
+    var idx = parseInt(e.key, 10) - 1;
+    var tiles = tilesEl.children;
+    if (tiles[idx]) {
+      if (window.__pendingCut !== undefined && window.__pendingCut === idx) {
+        tryCut(idx, tiles[idx]);
+      } else {
+        window.__pendingCut = idx;
+        setFeedback("Letter “" + state.word[idx] + "” selected — press Enter to cut it, or pick another.", "info");
+        renderTiles();
+        tilesEl.children[idx].focus();
+      }
+    }
+  } else if (e.key === "Enter" && window.__pendingCut !== undefined) {
+    var tiles2 = tilesEl.children;
+    var i2 = window.__pendingCut;
+    window.__pendingCut = undefined;
+    if (tiles2[i2]) tryCut(i2, tiles2[i2]);
+  } else if (e.key === "h" || e.key === "H") {
+    useHint();
+  } else if (e.key === "u" || e.key === "U") {
+    useUndo();
+  } else if (e.key === "Escape") {
+    howOverlay.classList.remove("hidden");
+  }
+});
+
+/* ---- round list on the start screen ---- */
+(function () {
+  var el = $("roundList");
+  ROUNDS.forEach(function (w, i) {
+    var s = document.createElement("span");
+    s.className = "pill";
+    s.innerHTML = "<b>" + (i + 1) + ".</b> " + w + " (" + w.length + " → 3)";
+    el.appendChild(s);
+  });
+})();
+
+/* ---- best score on the title screen (local only, never leaves this browser) ---- */
+(function () {
+  if (bestScore > 0) {
+    $("bestPill").hidden = false;
+    $("bestScoreVal").textContent = bestScore;
+  }
+})();
+
+/* ---- deterministic states for screenshots (?shot=start|play|end) ---- */
+(function () {
+  var q = new URLSearchParams(window.location.search).get("shot");
+  if (q === "play") {
+    startGame();
+    state.round = 4;           /* TABLET round */
+    startRound();
+    tryCut(5, null);           /* cut the final T: TABLET -> TABLE */
+  } else if (q === "end") {
+    startGame();
+    state.score = 410; state.round = ROUNDS.length - 1;
+    state.word = "SPRINT"; state.chain = ["SPRINT"];
+    state.goodCuts = 22; state.wrongCuts = 0;
+    state.bestChain = ["FRIEND", "FIEND", "FIND", "FIN"];
+    state.totalShrinks = 22;
+    renderAll();
+    setFeedback("All 8 rounds complete — final score 410!", "good");
+    gameOver(true);
+  }
+})();
+</script>
+</body>
+</html>
